@@ -1,0 +1,13 @@
+[Unit]
+Description=Oats on-demand GPU transcription
+Requisite=llama-swap.service
+After=llama-swap.service
+PartOf=llama-swap.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python -I /usr/lib/oats/remote.py serve
+StandardOutput=null
+StandardError=null
+NoNewPrivileges=yes
+PrivateTmp=yes

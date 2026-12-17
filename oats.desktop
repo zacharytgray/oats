@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Oats
+Comment=Record meetings and take notes
+Exec=oats show
+Icon=oats
+Terminal=false
+Type=Application
+Categories=Office;
+StartupWMClass=oats

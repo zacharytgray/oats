@@ -1,0 +1,12 @@
+{
+  "productName": "Oats",
+  "version": "0.1.0",
+  "identifier": "com.zgray.oats",
+  "build": {"frontendDist":"dist"},
+  "app": {
+    "withGlobalTauri":true,
+    "windows":[{"title":"Oats","width":1050,"height":720,"minWidth":600,"minHeight":460}],
+    "security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"}
+  },
+  "bundle":{"active":false,"icon":["oats.png"]}
+}

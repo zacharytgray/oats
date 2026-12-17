@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oats</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <button id="home"><img src="oats.svg" width="29" height="29" alt="">Oats</button>
+  <button id="indicator" hidden></button>
+  <button id="connect" class="outline">Connect Granola</button>
+</header>
+<main id="library">
+  <div class="heading">
+    <h1>Meetings</h1>
+    <button class="primary" id="create"><b>＋</b> New meeting</button>
+  </div>
+  <section id="rows"></section>
+</main>
+<main hidden id="meeting">
+  <div id="controls">
+    <button id="back">‹ &nbsp; Meetings</button>
+    <span id="date"></span>
+    <span class="grow"></span>
+    <span id="clock">00:00</span>
+    <button class="primary" id="record">Record</button>
+    <button class="outline" id="pause">Pause</button>
+    <button id="stop">Stop</button>
+    <button class="outline" id="panel">Hide transcript</button>
+  </div>
+  <div id="warning" hidden></div>
+  <div id="workspace">
+    <section id="paper">
+      <input id="title" aria-label="Meeting title" placeholder="Untitled meeting" maxlength="150">
+      <div class="tools">
+        <button data-prefix="## ">Heading</button>
+        <button data-prefix="- ">• &nbsp;List</button>
+        <button data-prefix="- [ ] ">☐ &nbsp;Task</button>
+        <span class="grow"></span>
+        <span class="muted" id="saved"></span>
+      </div>
+      <textarea id="notes" aria-label="Notes" placeholder="Write your notes here…" spellcheck="true"></textarea>
+      <footer>
+        <select id="folder" aria-label="Granola folder"></select>
+        <span class="grow"></span>
+        <span id="status" class="muted"></span>
+        <button id="link">Open in Granola ↗</button>
+      </footer>
+      <div id="confirm" hidden>Check the note in Granola. Are your private notes already there?
+        <button id="yes">Yes</button><button id="no">No, send them</button>
+      </div>
+    </section>
+    <aside>
+      <div class="heading"><strong>Transcript</strong><small id="backend"></small></div>
+      <div id="lines"></div>
+    </aside>
+  </div>
+</main>
+<div role="status" hidden id="toast"></div>
+</body>
+</html>

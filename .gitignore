@@ -1,0 +1,12 @@
+target/
+gen/
+dist/
+*.pkg.tar.*
+pkg/
+src/
+__pycache__/
+.env
+*.bin
+*.tar.gz
+
+oats.png
