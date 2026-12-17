@@ -68,6 +68,28 @@ class OatsTests(TestCase):
             self.assertEqual(audio.device("Them"), "speakers.monitor")
             self.assertEqual(audio.device("Them"), "headphones.monitor")
 
+    def test_echo_reference(self):
+        # the mic track records through echo cancel pinned to the current mic and speakers
+        confs = []
+        proc = mock.Mock()
+        proc.poll.return_value = None
+
+        def start(cmd, **kwargs):
+            confs.append(Path(cmd[2]).read_text())
+            return proc
+        with TemporaryDirectory() as tmp, mock.patch.dict("os.environ", XDG_RUNTIME_DIR=tmp), \
+                mock.patch("audio.sp.Popen", side_effect=start), \
+                mock.patch("audio.sp.check_output", side_effect=lambda cmd, **k: "1\tmic\n2\t"+name+"\n"):
+            name = f"oats-mic-{audio.os.getpid()}"
+            self.assertEqual(audio.canceller("mic", "speakers.monitor"), (proc, name))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+        conf = " ".join(confs[0].split())
+        self.assertIn("monitor.mode = true", conf)
+        self.assertIn('target.object = "mic"', conf)
+        self.assertIn('target.object = "speakers" stream.capture.sink = true node.dont-fallback = true', conf)
+        with mock.patch("audio.sp.check_output", side_effect=["mic\n", "speakers\n"]):
+            self.assertEqual(audio.route("You"), ("mic", "speakers.monitor"))
+
     def test_pause(self):
         with mock.patch("audio.threading.Thread.start"), mock.patch("audio.time.monotonic", return_value=10) as clock:
             r = audio.Recording(None, None)

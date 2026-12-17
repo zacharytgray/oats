@@ -29,7 +29,7 @@ o.bind("SUPER + ALT + O", "Toggle Oats recording", "oats toggle")
 
 ## Audio and privacy
 
-Oats records the default source as **You** and the default sink monitor as **Them** using PipeWire's PulseAudio interface. The monitor includes all sound playing through that output. Keep unrelated audio off the call. Device changes may leave a short gap. Check the in-app warning if a device disappears.
+Oats records the default source as **You** and the default sink monitor as **Them** using PipeWire's PulseAudio interface. The monitor includes all sound playing through that output. Speakers leak into the microphone, so Oats runs PipeWire's WebRTC echo canceller on **You** with the speaker output as its reference. Call audio that plays through speakers stays out of **You**, and you still register when you talk over it. Keep unrelated audio off the call. Device changes may leave a short gap. Check the in-app warning if a device disappears.
 
 Each meeting has a directory in `~/Meetings` named with the local date, time and title. It holds `You.wav`, `Them.wav`, `notes.md`, `transcript.txt` and `meeting.json`. Files are local and unencrypted. Protect your home directory. Interrupted recordings stay local.
 

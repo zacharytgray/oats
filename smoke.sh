@@ -16,17 +16,21 @@ echo "Synthetic meeting directory: $HOME"
 mkdir bin
 # deny keyring access and restrict both streams to virtual nodes
 ln -s /usr/bin/false bin/secret-tool
-printf '%s\n' '#!/bin/sh' 'case "$1" in get-default-source) echo oats-test-output;; get-default-sink) echo oats-test-input;; *) exit 1;; esac' >bin/pactl
-printf '%s\n' '#!/bin/sh' 'case "$1" in --device=oats-test-output|--device=oats-test-input.monitor) exec /usr/bin/parec "$@";; *) exit 1;; esac' >bin/parec
+printf '%s\n' '#!/bin/sh' 'case "$1" in get-default-source) echo oats-test-mic;; get-default-sink) echo oats-test-speakers;; list) exec /usr/bin/pactl "$@";; *) exit 1;; esac' >bin/pactl
+printf '%s\n' '#!/bin/sh' 'case "$1" in --device=oats-mic-*|--device=oats-test-speakers.monitor) exec /usr/bin/parec "$@";; *) exit 1;; esac' >bin/parec
 chmod +x bin/{pactl,parec}
 export PATH=$HOME/bin:/usr/bin
-pw-loopback -n oats-synth -i 'media.class=Audio/Sink node.name=oats-test-input priority.session=1 node.virtual=true' \
-  -o 'media.class=Audio/Source node.name=oats-test-output priority.session=1 node.virtual=true' &
+# a room sink feeds the mic, the speakers leak into the room in their own link group like an air gap
+pw-loopback -n oats-room -c 1 -i 'media.class=Audio/Sink node.name=oats-test-room priority.session=1 node.virtual=true' \
+  -o 'media.class=Audio/Source node.name=oats-test-mic priority.session=1 node.virtual=true' &
+room=$!
+pw-loopback -n oats-speakers -c 1 -i 'media.class=Audio/Sink node.name=oats-test-speakers priority.session=1 node.virtual=true node.link-group=oats-test-speakers' \
+  -o 'node.name=oats-test-air target.object=oats-test-room node.dont-fallback=true node.link-group=oats-test-air' &
 loop=$!
 printf '%s\n' 'output HEADLESS-1 mode 1100x720' 'default_border none' 'exec echo $WAYLAND_DISPLAY > "$HOME/display"' > "$HOME/sway.conf"
 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c "$HOME/sway.conf" >sway.log 2>&1 &
 compositor=$!
-trap 'kill "${pid:-}" "$loop" "$compositor" 2>/dev/null || true' EXIT
+trap 'kill "${pid:-}" "$loop" "$room" "$compositor" 2>/dev/null || true' EXIT
 sleep 1
 export WAYLAND_DISPLAY=$(cat "$HOME/display")
 export SWAYSOCK=$XDG_RUNTIME_DIR/sway-ipc.$UID.$compositor.sock
@@ -34,8 +38,8 @@ swaymsg -t get_outputs | jq -e 'length==1 and .[0].name=="HEADLESS-1"' >/dev/nul
 focused(){
   swaymsg -t get_tree | jq -e --argjson pid "$pid" '.. | objects | select(.focused==true and .pid==$pid)' >/dev/null
 }
-/usr/bin/pactl list short sources | grep oats-test-output
-/usr/bin/pactl list short sources | grep oats-test-input.monitor
+/usr/bin/pactl list short sources | grep oats-test-mic
+/usr/bin/pactl list short sources | grep oats-test-speakers.monitor
 /usr/bin/python - <<'PY'
 from pathlib import Path
 import json
@@ -69,7 +73,8 @@ if [[ ${TYPE_NOTES:-0} == 1 ]]; then
   wtype -d 24 -k Home -s 250 'Oats test import' -k Tab -k Tab -k Tab -k Tab '## Design review' -k Return -k Return \
     'Test the recording controls on both machines.' -k Return -k Return -k minus ' [ ] Check the transcript'
 fi
-pw-play --target oats-test-input "$wav"
+pw-play --target oats-test-speakers "$wav"
+pw-play --target oats-test-room "$wav"
 sleep 5
 shot meeting
 oats toggle

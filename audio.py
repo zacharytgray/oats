@@ -72,6 +72,57 @@ def device(who):
     return default if who == "You" else default + ".monitor"
 
 
+def route(who):
+    # the mic track depends on the speakers too, they are its echo reference
+    return device("Them") if who == "Them" else (device("You"), device("Them"))
+
+
+def canceller(mic, speakers):
+    # speakers leak into the mic, so record You through webrtc echo cancel
+    # with the speaker monitor as the reference signal
+    name = f"oats-mic-{os.getpid()}"
+    q = json.dumps
+    # pipewire wants its own config syntax here, plain json fails on nested modules
+    conf = f"""
+context.spa-libs = {{ audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }}
+context.modules = [
+  {{ name = libpipewire-module-rt flags = [ ifexists nofail ] }}
+  {{ name = libpipewire-module-protocol-native }}
+  {{ name = libpipewire-module-client-node }}
+  {{ name = libpipewire-module-adapter }}
+  {{ name = libpipewire-module-echo-cancel args = {{
+      monitor.mode = true
+      # keep speech at full level for the energy threshold, mono and noise suppression each cost 5 dB
+      aec.args = {{ webrtc.gain_control = false webrtc.noise_suppression = false }}
+      capture.props = {{ node.name = {q(name+"-capture")} target.object = {q(mic)}
+                         node.dont-fallback = true node.dont-reconnect = true }}
+      sink.props = {{ node.name = {q(name+"-reference")} target.object = {q(speakers.removesuffix(".monitor"))}
+                      stream.capture.sink = true node.dont-fallback = true node.dont-reconnect = true }}
+      source.props = {{ node.name = {q(name)} node.description = "Oats microphone"
+                        node.virtual = true priority.session = 0 }}
+  }} }}
+]
+"""
+    path = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / (name + ".conf")
+    path.write_text(conf)
+    proc = sp.Popen(["pipewire", "-c", str(path)], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    try:
+        for _ in range(50):
+            sources = sp.check_output(["pactl", "list", "short", "sources"], timeout=2, text=True)
+            if name in sources.split():
+                return proc, name
+            if proc.poll() is not None:
+                break
+            time.sleep(.1)
+        raise OSError("echo cancel did not start")
+    except BaseException:
+        proc.terminate()
+        proc.wait()
+        raise
+    finally:
+        path.unlink(missing_ok=True)
+
+
 class Recording:
     def __init__(self, path, submit):
         self.submit = submit
@@ -108,7 +159,7 @@ class Recording:
                         self.halt.wait(.1)
                         continue
                     try:
-                        self.stream(who, w, device(who))
+                        self.stream(who, w, route(who))
                     except (OSError, sp.SubprocessError):
                         self.errors[who] = "Audio unavailable for " + who + ". Retrying…"
                         self.halt.wait(1)
@@ -116,8 +167,19 @@ class Recording:
             self.errors[who] = "Cannot write " + who + ".wav. Check disk space."
 
     def stream(self, who, w, source):
-        proc = sp.Popen(["parec", "--device="+source, "--raw", "--rate=16000", "--channels=1",
-                         "--format=s16le", "--latency-msec=100", "--client-name=Oats"],
+        aec, node = canceller(*source) if who == "You" else (None, source)
+        try:
+            self.capture(who, w, source, node)
+        finally:
+            if aec:
+                aec.terminate()
+                aec.wait()
+
+    def capture(self, who, w, source, node):
+        proc = sp.Popen(["parec", "--device="+node, "--raw", "--rate=16000", "--channels=1",
+                         "--format=s16le", "--latency-msec=100", "--client-name=Oats",
+                         # fail rather than fall back to the raw mic when a node goes away
+                         "--property=node.dont-fallback=true", "--property=node.dont-reconnect=true"],
                         stdout=sp.PIPE, stderr=sp.DEVNULL)
         boundary = Boundary()
         start = w.tell()
@@ -126,7 +188,7 @@ class Recording:
         try:
             while not self.halt.is_set() and not self.paused:
                 if time.monotonic()-last > 2:
-                    if source != device(who):
+                    if source != route(who):
                         break
                     last = time.monotonic()
                 if not select.select([proc.stdout], [], [], .3)[0]:
